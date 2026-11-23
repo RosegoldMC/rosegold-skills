@@ -1,0 +1,12 @@
+{
+  "name": "rosegold-skills",
+  "owner": { "name": "Rosegold contributors" },
+  "description": "Early preview of the Rosegold bot-building skills.",
+  "plugins": [
+    {
+      "name": "rosegold-skills",
+      "source": "./",
+      "description": "Build Rosegold bots, port JsMacros scripts, and check bot code against server rules."
+    }
+  ]
+}

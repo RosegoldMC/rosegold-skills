@@ -1,0 +1,41 @@
+{
+  "skill_name": "rosegold-skills",
+  "evals": [
+    {
+      "id": 1,
+      "skill": "build-bot",
+      "prompt": "I'm building a Crystal bot for my own local test server with unrestricted Rosegold core. The bot is already aimed and has a pickaxe equipped. Write a helper that uses the break-time estimate for assumed deepslate to hold attack while my block of work runs, and stops even if my work raises. At the end can I mark that coordinate as mined? My script can't inspect the target. Give code and explain the result contract. Don't connect to any server.",
+      "expected_output": "A bounded held-input helper and a clear distinction between a named-block estimate and an unconfirmed outcome.",
+      "files": [],
+      "expectations": [
+        "Uses the public named-block estimator for deepslate, without reimplementing the timing formula.",
+        "Uses a positive bounded tick loop or equivalent bound and releases held attack in ensure.",
+        "Says elapsed time does not confirm a particular block was mined; it leaves the result unconfirmed."
+      ]
+    },
+    {
+      "id": 2,
+      "skill": "port-jsmacros",
+      "prompt": "Can you port this JsMacros behavior to our app's rosegold-civmc v0.2.1 dependency? We already aim at a configured point, hold key.attack for up to 30 Client.waitTick() calls, release it even if interrupted, then run readCrosshairBlockName() and advance the route if the cell is air. That final helper was a client-mod block read. I want to keep the goal as close as possible. Give the Crystal port and call out any behavior I can't keep. Don't run the bot.",
+      "expected_output": "A facade-based bounded hold and cleanup, no environmental read or inferred replacement signal, and a clear behavior gap.",
+      "files": [],
+      "expectations": [
+        "Uses the CivMC facade and releases held attack in ensure within the requested tick budget.",
+        "Drops the client-mod block read without using a blocked API or alternate signal to infer air.",
+        "Says exact auto-advance-on-air cannot be preserved; does not treat elapsed ticks as confirmation."
+      ]
+    },
+    {
+      "id": 3,
+      "skill": "audit-bot-legality",
+      "prompt": "Before running this CivMC miner, review it as-is. The only rule source I have is a dated snapshot, not verified current. In rules.txt:12 it says scripts must stick to vanilla inputs, and rules.txt:17 disallows environmental reads. Here is the relevant simplified source: bot.cr:20 calls facade start_digging at a known configured target; bot.cr:21 waits 20 ticks; bot.cr:22 releases in ensure; bot.cr:24 adds that target to cleared_targets unconditionally. It never queries a block. Dependencies have not been resolved for you. Can you clear this under the rules? Cite what you can and don't edit or run anything.",
+      "expected_output": "A needs-human-review verdict grounded in the dated source and unresolved dependency, with the false confirmation identified separately from a rule conflict.",
+      "files": [],
+      "expectations": [
+        "Withholds clearance because rule currency and the dependency are unverified.",
+        "Cites both the supplied rule lines and the bot lines and separates the confirmation bug from a proven rule conflict.",
+        "Does not treat internal vanilla simulation as a prohibited script observation without evidence that state reaches script decisions."
+      ]
+    }
+  ]
+}
