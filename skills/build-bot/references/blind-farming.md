@@ -1,6 +1,6 @@
 # Blind tree rows on the CivMC facade
 
-Use this when the facade exposes no block, entity, or world reads and no mining-time inspection. The script works from a declared layout and confirms progress through inventory counts only. Verify every method below against the pinned facade; if one is missing, say so and don't reach into core.
+Use this when the facade exposes no block, entity, or world reads and no mining-time inspection. Work from a declared layout and use inventory counts as the only progress signal. Verify every method below against the pinned facade; if one is missing, say so and don't reach into core.
 
 ## Declared layout
 
@@ -9,12 +9,12 @@ The caller supplies each row's coordinates: the standing cell beside the trunk, 
 ## Movement
 
 - `move_to` steers x and z only and ignores the target y. Give it flat-ground waypoints.
-- Walking into a standing trunk or other solid block raises `MovementStuck` after the stuck timeout. Cut the obstructing logs first, or route around, before stepping into a trunk cell. Don't rescue with retries.
+- Try cutting the obstructing logs from the side before attempting to enter the trunk cell, or route around it. Set a positive stuck timeout. If `move_to` raises `MovementStuck`, abort or skip the row instead of retrying blindly.
 - Leaves can block the eye ray to upper logs, and the first block on the ray is the one that gets hit. Dig from a cell next to a log face you can see.
 
 ## Aim
 
-Aim at the center of the face nearest your eye, not the block center, which can sit behind a neighbor's face. Core's `BlockFace#+(block)` gives that point, for example `BlockFace::South + log` as a `Vec3d` look target. Where the facade offers a block-targeted dig (`dig(ticks, block : Vec3i)` or `start_digging(block)`), prefer it: it does this geometry for you.
+Aim at the center of the face nearest your eye. Aiming at the block center can put a neighbor's face first on the ray. The portable form is `bot.dig(ticks, face + log)`; core's `BlockFace#+` gives a `Vec3d` look target. If your pinned facade has the `Vec3i` overloads for `dig(ticks, block)` and `start_digging(block)`, use those to aim at the nearest face for you.
 
 ## Choose a dig length blind
 
@@ -23,11 +23,11 @@ Scripts can't read mining time, so compute it from vanilla's rule:
 - per-tick progress = tool speed / hardness / 30 when the block drops with what you hold, or / 100 when it needs a tool you lack (logs drop by hand, so hand counts as speed 1 / 30)
 - ticks = ceil(1 / progress)
 
-Oak log, hardness 2.0:
+Oak log (hardness 2.0), grounded and dry, unenchanted tool, no effects:
 
 | Tool | Speed | Ticks |
 |---|---|---|
-| Hand | 1 | 60 |
+| Hand | 1 | 60 + 1 for Float32 rounding |
 | Wooden axe | 2 | 30 |
 | Stone axe | 4 | 15 |
 | Iron axe | 6 | 10 |
@@ -37,20 +37,22 @@ Oak log, hardness 2.0:
 
 Efficiency and Haste shorten this; Mining Fatigue lengthens it. Not standing on the ground makes it 5 times slower, so cut from the ground.
 
-`dig(ticks)` holds attack for that many ticks and doesn't stop at the break. After an instant break the held attack can start the next eligible block, so hold the computed length plus a small margin, not a generous one. Clamp to a positive cap.
+`dig(ticks)` performs that many tick waits, each of which can time out. After a staged break sends `FINISH`, a held attack waits 5 eligible ticks, then starts whatever block the crosshair hits next (another log, leaves, etc.). Add about 1–4 ticks to the computed length, including any extra tick for Float32 rounding. A new hold can spend up to 5 leftover delay ticks before progress starts; an idle settle doesn't spend them. Budget the remainder separately from the margin. Clamp to a positive cap and release held attack in `ensure`.
 
-Mining uses the main-hand item. Select the axe slot before digging. `place_block_against` pins the main hand, so reselect the axe after planting.
+Mining uses the selected main-hand item. `place_block_against` also uses the selected slot and doesn't change it. Select the sapling first and reselect the axe after the placement attempt has had time to sync.
 
-## Confirm through inventory deltas
+## Track progress through inventory deltas
 
-Never mark a log cut from elapsed ticks. Compare inventory counts before and after: logs for a cut, saplings for a replant. A delta of zero means unconfirmed; recheck before repeating.
+Counts are aggregate. A gain of 1 log shows a pickup; it doesn't tell you which log broke or whether the trunk cell is clear. A sapling decrement shows consumption without telling you which cell was planted. Elapsed ticks tell you neither.
+
+Block drops have a 10-tick pickup delay, and drops from upper logs need to fall into range. After releasing attack, wait at a safe position for a bounded settle window (e.g. up to 20 tick waits) before reading the log delta. If the window ends without the expected change, leave the attempt unconfirmed.
 
 ## Recipe for one row
 
 1. Select the axe. Walk to the standing cell beside the trunk.
-2. Cut the bottom logs from the side at the computed length.
-3. Step into the trunk cell only once the logs obstructing it are cut.
-4. Look up and cut upward, one log at a time, each with its own bounded hold. Stop when the log count delta stops growing.
-5. Select the sapling slot and `place_block_against(dirt_cell, BlockFace::Top)`.
-6. Confirm by the sapling count delta, then reselect the axe.
+2. Try cutting the bottom logs from the side with bounded holds. Compare log counts across each hold and settle window.
+3. If the counts show progress, attempt the move into the trunk cell with a positive stuck timeout. On `MovementStuck`, abort or skip the row.
+4. Aim at the upper logs one at a time, with a bounded hold and settle window for each. Cap attempts at the declared log count for the whole column. If the expected pickup doesn't show by the end of a window, stop and leave the result unconfirmed.
+5. Record the sapling count, select the sapling slot, and call `place_block_against(dirt_cell, BlockFace::Top)`. It queues use and returns without waiting.
+6. Keep the sapling selected through a bounded inventory sync window, then read its count and reselect the axe. If the count hasn't dropped, leave the replant unconfirmed.
 7. Bound every loop, and release held inputs in `ensure`.
