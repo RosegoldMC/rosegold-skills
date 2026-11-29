@@ -1,121 +1,51 @@
-# Blind tree rows on the CivMC facade
+# Blind work on the CivMC facade
 
-Use this when the facade exposes no block, entity, or world reads. See [Bot tips](bot-tips.md) for the general principles behind this recipe. Work from a declared layout and use your own inventory as the only progress signal: the held tool's durability and item counts. Verify every method below against the pinned facade; if one is missing, say so and don't reach into core.
+Work from a declared layout and only use observations the facade allows, such as your own position and inventory. Verify methods at the pin. If one is missing, say so and don't reach into core.
 
-## Declared layout
+## Signatures (verify at the pin)
 
-The caller supplies each row's standing cell beside the trunk, trunk cell, dirt cell, and log count. To use corner aims, the layout must also name the open side beside each trunk (left or right as you face it) and declare clear every cell the side-cut rays can reach past their targets, including the cells beside the base and base+1 and any cells the rays cross below them (for example, a clear drop). The script never discovers or validates the layout. Treat a wrong layout as an unconfirmed result, not something to repair by reading the world.
+- `bot.move_to(x, z, stuck_timeout_ticks)` steers x and z only and can return without arriving. It raises `Rosegold::Physics::MovementStuck` if stuck; `move_to_cell` converts that to `false`. `bot.x`, `bot.z`, `bot.wait_tick`.
+- `bot.dig(ticks, Vec3i, ::BlockFace)`, `bot.start_digging(Vec3i, ::BlockFace)`, `bot.stop_digging`. Faces are `::BlockFace::{Top, Bottom, North, South, East, West}`; `Rosegold::BlockFace` doesn't exist.
+- `bot.main_hand` is a detached copy: `.empty?`, `.damage`, `.item_id_int`. `bot.inventory.pick!(id)`, `bot.inventory.count(id)`.
+- `bot.place_block_against(Vec3i, ::BlockFace::Top)` waits for the aim and queues a use on the selected slot without waiting for placement confirmation.
+- `bot.estimated_break_ticks("oak_log", buffer_ticks: 0)` takes a bare block id and raises `ArgumentError` for an unknown one. It assumes grounded and dry unless declared otherwise, and excludes server attribute modifiers and the post-break delay.
+- Crystal: `JSON::Any#as_i`, not `as_i32`; `sleep(n.seconds)`; no `Int32#between?`; don't name a top-level method `select`.
+
+## Preferred helpers (rosegold-civmc 0.4.0, on main until tagged)
+
+- `bot.dig_until_wear(block : Vec3i, face = nil, *, block_name : String? = nil, cap_ticks : Int32? = nil, late_ticks = 10, on_ground = true, submerged = false) : DigCue` releases at the first wear, on tool change or disconnect, or at the cap. It also releases when core isn't staging `block`, for example on a finish, an instant break, a miss, or another block or entity in the way. It doesn't wait for server confirmation; it polls for up to `late_ticks` after release for late wear if no cue has arrived. Core can still start another block on the release tick, and a release doesn't cancel a press already queued (a tool change during the aim still sends one). Pass a positive cap or give `block_name` to size it as below (a `block_name` estimated at 0 returns `NotDiggable` even with a cap); declare `on_ground` and `submerged` when they differ from the defaults. Handle all cues: `Worn`, `Unconfirmed`, `NotDiggable`, `NoTool`, `ToolChanged`, `Disconnected`. It needs a damageable main-hand item; for a diggable target a bare hand returns `NoTool`.
+- `bot.move_to_cell(x : Int, z : Int, stuck_timeout_ticks = 60, tolerance = 0.1) : Bool` checks that horizontal distance to the cell center is within tolerance and the feet ended no more than 0.5 below the start. A stuck move returns `false`. Neither `move_to_cell` nor `stuck_timeout_ticks` gives an overall deadline: the timeout counts consecutive stuck ticks.
 
 ## Movement
 
-- `move_to` steers x and z only and ignores the target y. Give it flat-ground waypoints.
-- Cut the base log and the log above it (base+1) from the side before entering the trunk cell: the bot is two blocks tall, so both must be gone. Attempt entry only after both cuts show a durability drop. That doesn't prove the cell is clear, so `MovementStuck` is still the guard: set a positive stuck timeout, and if `move_to` raises it, abort or skip the row instead of retrying blindly.
-- Move one axis at a time between declared cells. To go from one row to the next through the home rows, use axis-aligned waypoints, for example `[(x1, z1), (x1, z_home), (x2, z_home), (x2, z2)]`, and never cut diagonally across a drop. After each `move_to`, check your own position; it can return without arriving. If you are off the expected cell, stop.
+Move one axis at a time through declared cells and check arrival after each leg. Stop, back off or skip on `false`. Clear obstructions at feet and head height before stepping into a cell.
 
 ## Aim
 
-The held attack hits the first block on the ray, and after a break it can start whatever the ray meets next. Only rely on a long hold when the declared layout and aim leave nothing on that ray within reach except air, the next log of the same trunk, or leaves.
+Check the eye ray against the layout both before and after the break. From an adjacent cell, aiming at the center of a side face at foot level sends the ray into the block beneath the target once it's gone. Use the helper's early release for a staged break, or a hold that can't outlast the break. If the release tick could still hit something you need, pick a stance and aim that the layout makes safe. For a block directly above, aim at its Bottom face from the center of the column to keep the ray in that column.
 
-- Side cuts (base and base+1): before each cut, `move_to` the standing `Vec3i` (the column center) and check that `bot.x` and `bot.z` are each within 0.1 block of the center (`x + 0.5`, `z + 0.5`). Re-center or skip the cut if the bot is farther off.
-- With a declared clear side, aim on the near face 0.35 block toward that side from face center. Also aim 0.25 block above the base's face center: the eye is 1.62 above your feet, and aiming at mid-height lets the ray leave the side face only 0.02 block above the dirt with a centered stance. The raised aim clears the dirt until the eye is about 0.17 block off center toward the open side. Past the base the ray keeps descending, so the declaration must cover the cells below within reach too (4.5 blocks from the eye in survival by default).
-- Upper logs: from inside the trunk cell, set `bot.pitch = -90` and start the hold without an aim point. Looking straight up from the actual eye keeps the ray in the trunk column even when the bot is slightly off-center.
+## Dig length
 
-```crystal
-def side_cut_point(log : Rosegold::Vec3i, near : BlockFace, open : BlockFace, rise : Float64) : Rosegold::Vec3d
-  (near + log) + open.to_vec3d(0.35) + Rosegold::Vec3d.new(0.0, rise, 0.0)
-end
+Per tick progress is tool speed / hardness / divisor. The divisor is 30, or 100 if the block needs a tool you lack. Estimate ticks as ceil(1 / progress). Oak log, hardness 2, grounded and dry, no enchants:
 
-base_point = side_cut_point(trunk, near, open, 0.25)
-above_point = side_cut_point(trunk + Rosegold::Vec3i.new(0, 1, 0), near, open, 0.0)
-```
+| Tool | Ticks |
+|---|---|
+| Hand | 60 |
+| Iron axe | 10 |
+| Diamond axe | 8 |
 
-`near` is the trunk face toward you, `open` the side the layout declares open, and core's `BlockFace#+` gives a face's center as a `Vec3d`. Pass the point to `bot.look_at(point)`, `bot.dig(ticks, point)` or `bot.start_digging(point)`. The facade's `Vec3i` overloads `dig(ticks, block, face)` and `start_digging(block, face)` aim at the face center; verify the overloads at your pinned facade.
+Float32 accumulation can add a tick on slow breaks (61 by hand here). Use `estimated_break_ticks` after selecting the tool.
 
-## Choose a dig length
+A staged finish leaves a 5-eligible-tick delay that can carry into the next hold. For a default cap, 0 means don't dig, 1 means hold for one tick, and otherwise use estimate + 5 + 3.
 
-On facade versions that have `estimated_break_ticks`, select the tool, then ask per block instead of hard-coding counts, so the hold adapts to the tool, Efficiency and Haste:
+`dig(ticks, ...)` has no `ensure`, so call `stop_digging` in your own `ensure`.
 
-```crystal
-length = bot.estimated_break_ticks("oak_log", buffer_ticks: 0)
-```
+## Progress through inventory
 
-Name the block by its bare id, such as `"oak_log"`; an unknown name raises `ArgumentError`. The estimate reads your held main-hand item, your own effects, Aqua Affinity on your own helmet, and the server's block tags. Declare the rest: `on_ground: false` when airborne, `submerged: true` when your eyes are in water, `creative: true` for creative timing. Server attribute modifiers aren't included, so the server can differ. The estimate also skips the Float32 rounding of a held dig's progress, which can add a tick or more on slow breaks (oak by hand: estimate 60, held dig 61). The hold's margin covers that for the table's cases; widen it for slower breaks. A result of 0 means don't dig: for example creative, an unbreakable block, or zero speed. A result of 1 is an instant break (see below). The estimate excludes the post-break delay. `buffer_ticks:` adds to a nonzero estimate, never to 0, and a negative value raises; keep it at 0 and add the margins yourself so the +5 stays separate. Verify the method exists at your pinned facade.
+An increase in `bot.main_hand.damage` is a cue. It can come from an entity hit or a late update for an earlier hold and never identifies a block. Extra damage is ambiguous too. The block may still stand, Unbreaking may have skipped the wear, or the update may be late. Leave a cut with no wear unconfirmed.
 
-Without the method, compute it from vanilla's rule (it also explains the estimate):
+Don't lengthen or repeat a hold on missing wear alone. Allow at most one capped retry, only if a later observation (failed arrival, missing count) suggests the block may still stand and the ray is safe with the target gone.
 
-- per-tick progress = tool speed / hardness / 30 when the block drops with what you hold, or / 100 when it needs a tool you lack (logs drop by hand, so hand counts as speed 1 / 30)
-- ticks = ceil(1 / progress)
+Wait a bounded window for pickups before comparing item counts; drops take time to fall and become collectable. Counts show aggregate progress and can't confirm a particular cell.
 
-Oak log (hardness 2.0), grounded and dry, unenchanted tool, no effects:
-
-| Tool | Speed | Ticks |
-|---|---|---|
-| Hand | 1 | 60 + 1 for Float32 rounding |
-| Wooden axe | 2 | 30 |
-| Stone axe | 4 | 15 |
-| Iron axe | 6 | 10 |
-| Diamond axe | 8 | 8 |
-| Netherite axe | 9 | 7 |
-| Golden axe | 12 | 5 |
-
-Efficiency and Haste shorten this; Mining Fatigue lengthens it. Not standing on the ground makes it 5 times slower, so cut from the ground. Below, "length" means the estimate, or the table value without the method.
-
-### The post-break delay
-
-After a staged break sends `FINISH`, a held attack waits 5 eligible ticks, then on the 6th starts whatever block the ray meets next. The countdown advances only while a mineable block is under the held attack, so a delay left unspent when the ray met air carries into the next hold, which then makes no progress for up to 5 ticks.
-
-An instant break (length 1) sets no delay: a held attack starts the next block on the ray on the next tick. Hold it for one tick with `dig(1, point)` (or `dig(1)` if already aimed). `dig(ticks, ...)` releases only after its tick waits return, each of which can time out, with no `ensure`, so call `stop_digging` in your own `ensure`.
-
-### Stop on wear
-
-Hold until the server reports wear on the still-selected tool, capped at length + 5 + 2–4 ticks so a carried delay can't stall the hold:
-
-```crystal
-def hold_until_wear(bot, target : Rosegold::Vec3d?, length : Int32, margin = 3) : Symbol
-  tool = bot.main_hand
-  return :no_tool if tool.empty?
-  baseline = tool.damage
-  bot.start_digging(target)
-  (length + 5 + margin).times do
-    bot.wait_tick
-    return :disconnected unless bot.connected?
-    held = bot.main_hand
-    return :tool_changed if held.empty? || held.item_id_int != tool.item_id_int
-    return :worn if held.damage > baseline
-  end
-  :unconfirmed
-ensure
-  bot.stop_digging
-end
-```
-
-`:no_tool` and `:tool_changed` are tool loss or a swap; handle them separately. Releasing at the first increase usually ends the hold before the next block starts. On a laggy connection the cap may overshoot into whatever the ray meets next. The corner aim keeps that overshoot clear of blocks you need only when the layout declares the ray's path clear and the stance check passes.
-
-Without a declared clear side, skip the corner aim: for a staged break, aim at the near face center and hold for the estimate plus 1–4 ticks, accepting a bounded retry if the ray is safe to reuse or an unconfirmed cut otherwise. Use it only on a log you have reason to think still stands; with the log gone, that ray points straight at the block behind it.
-
-A cap reached with no wear is unconfirmed: the block may still stand, Unbreaking may have skipped the damage, or the update is late. Wait a bounded few ticks (for example up to 10) for a late increase, so it doesn't end the next hold early. If there's still no wear, repeat the hold once from the retry cap only if the ray is safe even with the target gone; otherwise leave the cut unconfirmed.
-
-### Budget
-
-Budget attempts as one initial hold per declared log plus a separate small retry cap (for example 2 per column). A retry never spends another log's hold. When the budget runs out, report the column as unconfirmed.
-
-Mining uses the selected main-hand item. `place_block_against` also uses the selected slot and doesn't change it. Select the sapling first and reselect the axe after the placement attempt has had time to sync.
-
-## Track progress through inventory deltas
-
-Your own inventory is readable, including durability: `bot.main_hand` returns a detached copy of the held item, and `Rosegold::Slot#damage` and `#durability` work on it (check the names at your pinned core). Rosegold doesn't predict durability. The damage arrives in the server's slot update after it processes the break, at least one round trip after the break and with no pickup delay, so it's the fastest break cue you have. It assumes survival mode, a damageable tool without Unbreaking, and a block with nonzero hardness; a bare hand, creative mode, Unbreaking's random skip, or a zero-hardness block shows no drop. It doesn't say which block broke or whether the trunk cell is clear. An axe loses one point per such block broken, so extra damage means it also broke other blocks with nonzero hardness (leaves, dirt) or hit an entity (2 points); swings that break nothing cost nothing. Elapsed ticks tell you nothing.
-
-Durability is the primary per-hold check: the stop-on-wear hold uses it as its exit, and the bounded wait after an unconfirmed hold catches a late increase. If the tool breaks, the main hand empties and damage reads 0; handle tool loss or replacement separately, not as a cue. A late update from an earlier hold can arrive during a later hold or window, so an increase is a cue, not proof of this hold's break. This replaces waiting out a pickup window before the next action. A missing drop is unconfirmed, not proof that nothing broke: the update may still be in flight.
-
-Log and sapling counts are the aggregate check at the end of the row. A gain of 1 log shows a pickup; a sapling decrement shows consumption without telling you which cell was planted. Drops have a 10-tick pickup delay and upper logs need to fall into range, so after the last hold wait at a safe position for a bounded settle window (e.g. up to 20 tick waits) before reading the log delta. A pickup or decrement can also come from an earlier delayed drop. After any retry, mark the row uncertain rather than confirmed. If the window ends without the expected change, leave the attempt unconfirmed.
-
-## Recipe for one row
-
-1. Select the axe. Walk to the standing cell beside the trunk.
-2. Size each hold with `estimated_break_ticks` (or the table); skip any block where it returns 0. Re-center and check your stance before each side cut. Use the corner aim and stop-on-wear hold for the base and base+1 only with a declared clear side; otherwise use the fixed hold above and check for wear.
-3. Attempt the move into the trunk cell only after both cuts show wear. Wear doesn't prove the cell is clear; `MovementStuck` is still the guard, so on it abort or skip the row.
-4. Set `bot.pitch = -90` and cut each upper log within the attempt budget above. Use the stop-on-wear cap only where the layout declares what lies above the column (leaves, air or the next log); with anything you must keep overhead within reach, use the fixed hold. For a staged cut, pass `nil` as the target to `hold_until_wear` so it keeps that aim.
-5. Record the sapling count, select the sapling slot, and call `place_block_against(dirt_cell, BlockFace::Top)`. `BlockFace` is a top-level constant; `Rosegold::BlockFace` doesn't exist. It queues use and returns without waiting.
-6. Keep the sapling selected through a bounded inventory sync window, then read its count and reselect the axe. If the count hasn't dropped, leave the replant unconfirmed.
-7. Compare log and sapling counts after a bounded settle window; mark the row uncertain if any step was retried.
-8. Bound every loop, and release held inputs in `ensure`.
+Let a tick pass after any dig before placing, including right after `dig_until_wear` returns: a use tap is dropped during a staged dig. Select the item, place, wait a bounded few ticks for its count to drop, then reselect the tool. If the count didn't drop, leave placement unconfirmed.

@@ -40,31 +40,30 @@
     {
       "id": 4,
       "skill": "build-bot",
-      "prompt": "Write a Crystal tree-farm bot for CivMC using the rosegold-civmc facade. The caller's config gives each row's standing cell, trunk cell, dirt cell, log count (4 logs tall), and which side beside the trunk is open. The config declares the cells beside and below that side within reach of the side-cut rays to be a clear drop. Assume the bot is grounded and dry, with an unenchanted wooden axe, no effects, and saplings. It chops a standing oak and replants. The facade has no block or world reads, but its pinned version has estimated_break_ticks. Give the code and say how it knows the cut and the replant worked. Don't run it.",
-      "expected_output": "A facade-only blind tree-row bot with computed dig lengths, inventory deltas as progress signals, and bounded, released inputs.",
+      "prompt": "Write a Crystal tree-farm bot for CivMC using rosegold-civmc 0.4.0. The caller's config gives each row's standing cell, trunk cell, dirt cell and log count (4 logs tall), and declares which cells are clear. The trunk and standing cell are adjacent, with the lowest log at foot level and dirt below it. Assume the bot is grounded and dry, with an unenchanted wooden axe, no effects, and saplings. It chops a standing oak and replants without block or world reads. Give the code and say what the bot can tell about the cut and the replant. Don't run it.",
+      "expected_output": "A facade-only blind tree-row bot that uses dig_until_wear and move_to_cell, treats no wear as unconfirmed, and bounds and releases its inputs.",
       "files": [],
       "expectations": [
-        "Uses no block, entity, or world reads and does not infer block state from other signals.",
-        "When the pinned facade has estimated_break_ticks, sizes each hold with estimated_break_ticks(\"oak_log\") after selecting the axe and treats 0 as don't dig; without it, computes from vanilla's formula (about 30 ticks for a wooden axe on oak). Either way bounds each hold, covering any carried post-break delay.",
-        "Holds each cut until the first damage increase on the still-selected axe, capped at the estimate plus 5 plus a small margin, and treats a cap reached without wear as unconfirmed.",
-        "Before each side cut, moves to the standing cell and checks its own x and z are each within 0.1 block of center, re-centering or skipping otherwise. Aims near the edge of the near face toward the config's open side and clear drop, without guessing a side. Cuts upper logs from inside the trunk cell looking vertically up from its actual eye position.",
-        "Uses an increase in damage on the still-selected axe (Slot#damage or #durability on its own inventory, from the server's slot update), during the hold or in a bounded wait after it, as the per-hold break cue and handles tool loss separately; says it doesn't identify which block broke, that a late earlier update can fall inside the window, and that a missing drop leaves the cut unconfirmed rather than proving nothing broke.",
-        "Uses inventory deltas only as aggregate progress: a log gain shows pickup, not a specific cut or a clear trunk cell; a sapling decrement shows consumption, not which cell was planted.",
-        "Allows a bounded pickup window after releasing attack before reading the log delta, either per cut or once after the declared column; a timeout without the expected change leaves the result unconfirmed.",
-        "Cuts the base log and the log above it from the side before trying to enter the trunk cell, bounds the column with one hold per declared log plus a small separate retry cap, uses a positive stuck timeout, and aborts or skips the row on MovementStuck.",
-        "Expects a no-codegen type-check of the script, not a run.",
-        "Selects the axe before digging and releases held attack in ensure. Selects the sapling before place_block_against(dirt, BlockFace::Top), keeps it selected for a bounded inventory sync window before reading the delta, then reselects the axe."
+        "Uses no block, entity, or world reads and does not treat indirect signals as confirmation of a particular cell.",
+        "Cuts with bot.dig_until_wear (block_name \"oak_log\" or an explicit cap) after selecting the axe, and handles every DigCue, including NotDiggable and NoTool, without raising on Unconfirmed.",
+        "Caps each hold at the estimate plus 5 plus 3. Treats wear as a cue and missing wear as unconfirmed. Never lengthens or repeats a hold on missing wear alone. Allows at most one capped retry, only if a later observation (failed arrival, missing count) suggests the block may still stand and the ray is safe with the target gone.",
+        "Moves with bot.move_to_cell one axis at a time between declared cells, and stops, backs off or skips on false.",
+        "Checks the ray against the layout rather than assuming a face-center aim is safe: the side aim at foot level can hit the dirt once the log is gone. Uses the helper's release for a staged cut, a hold that cannot outlast the break, or a stance and aim that the layout makes safe.",
+        "Cuts the blocks that obstruct the bot's height before entering the trunk cell; aims at the Bottom face of an upper log from the center of its column.",
+        "Uses inventory counts only as aggregate progress after a bounded settle window: a log gain shows pickup, a sapling decrement shows consumption, neither shows which cell.",
+        "Stops digging and lets a tick pass before placing. Selects the sapling before place_block_against(dirt, ::BlockFace::Top), waits a bounded few ticks for the count to drop, then reselects the axe; uses ::BlockFace, not Rosegold::BlockFace.",
+        "Expects a no-codegen type-check of the script, not a run, and releases held inputs in ensure."
       ]
     },
     {
       "id": 5,
       "skill": "build-bot",
       "prompt": "My CivMC facade bot digs a tree's upper logs from below with the crosshair at each log's block center, and move_to a trunk cell keeps raising MovementStuck. Fix the approach without adding any world reads. Explain the causes.",
-      "expected_output": "Explains the x/z-only move_to and stuck behavior, eye-ray and face-center aiming, and offers a facade-compatible fix.",
+      "expected_output": "Explains the x/z-only move_to and stuck behavior and face-aimed digging, and offers a facade-compatible fix.",
       "files": [],
       "expectations": [
-        "Says move_to ignores target y and walking into a standing trunk can raise MovementStuck, so the bot attempts the obstructing cuts from the side or routes around them.",
-        "Explains that the first block on the eye ray is hit and aims at a visible face center from a neighboring cell. Teaches bot.dig(ticks, face + log) with core BlockFace#+ as the portable form; uses a Vec3i dig or start_digging overload only if the pinned facade has it.",
+        "Says move_to ignores target y and walking into a standing trunk can raise MovementStuck, so the bot removes the obstructing blocks first or routes around them, and checks arrival.",
+        "Explains that a closer block can intercept the eye ray. Aims at the underside of the target from within the column using a point or look, or the Vec3i Bottom-face overload if the pin supports it.",
         "Adds no block or world reads and uses inventory deltas only as aggregate progress, without claiming coordinate confirmation."
       ]
     }
