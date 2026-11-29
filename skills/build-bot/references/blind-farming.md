@@ -13,7 +13,7 @@ Work from a declared layout and only use observations the facade allows, such as
 
 ## Preferred helpers (rosegold-civmc 0.4.0, on main until tagged)
 
-- `bot.dig_until_wear(block : Vec3i, face = nil, *, block_name : String? = nil, cap_ticks : Int32? = nil, late_ticks = 10, on_ground = true, submerged = false) : DigCue` releases at the first wear, on tool change or disconnect, or at the cap. It also releases when core isn't staging `block`, for example on a finish, an instant break, a miss, or another block or entity in the way. It doesn't wait for server confirmation; it polls for up to `late_ticks` after release for late wear if no cue has arrived. Core can still start another block on the release tick, and a release doesn't cancel a press already queued (a tool change during the aim still sends one). Pass a positive cap or give `block_name` to size it as below (a `block_name` estimated at 0 returns `NotDiggable` even with a cap); declare `on_ground` and `submerged` when they differ from the defaults. Handle all cues: `Worn`, `Unconfirmed`, `NotDiggable`, `NoTool`, `ToolChanged`, `Disconnected`. It needs a damageable main-hand item; for a diggable target a bare hand returns `NoTool`.
+- `bot.dig_until_wear(block : Vec3i, face = nil, *, block_name : String? = nil, cap_ticks : Int32? = nil, late_ticks = 10, on_ground = true, submerged = false) : DigCue` releases at the first wear (given `block_name`, wear before the estimate while staged is treated as stale), on tool change or disconnect, or at the cap. It also releases when core isn't staging `block`, for example on a finish, an instant break, a miss, or another block or entity in the way. With no cue yet, it polls `late_ticks` more for late wear. Core can still start another block on the release tick, and a release doesn't cancel a press already queued. Pass a positive cap or give `block_name` to size it as below (a `block_name` estimated at 0 returns `NotDiggable` even with a cap); declare `on_ground` and `submerged` when they differ from the defaults. Handle all cues: `Worn`, `Unconfirmed`, `NotDiggable`, `NoTool`, `ToolChanged`, `Disconnected`. It needs a damageable main-hand item; for a diggable target a bare hand returns `NoTool`.
 - `bot.move_to_cell(x : Int, z : Int, stuck_timeout_ticks = 60, tolerance = 0.1) : Bool` checks that horizontal distance to the cell center is within tolerance and the feet ended no more than 0.5 below the start. A stuck move returns `false`. Neither `move_to_cell` nor `stuck_timeout_ticks` gives an overall deadline: the timeout counts consecutive stuck ticks.
 
 ## Movement
@@ -42,10 +42,10 @@ A staged finish leaves a 5-eligible-tick delay that can carry into the next hold
 
 ## Progress through inventory
 
-Bound every dig and placement by time; wear or a count change only ends the wait early. Missing wear or an unchanged count is never a reason to stop: leave it unconfirmed and carry on. Wear can be late, come from another hit, or be skipped by Unbreaking, so it never identifies a block or confirms a break.
+Bound every dig and placement by time. `dig_until_wear` polls for you; poll your own waits each tick and end them when the cue arrives, never a fixed sleep. Missing wear or an unchanged count is never a reason to stop: leave it unconfirmed and carry on. Wear can be late, come from another hit, or be skipped by Unbreaking, so it never identifies a block or confirms a break.
 
 Don't lengthen or repeat a hold on missing wear alone. Allow at most one capped retry, only if a later observation (failed arrival, missing count) suggests the block may still stand and the ray is safe with the target gone.
 
 Wait a bounded window for pickups before comparing item counts; drops take time to fall and become collectable. Counts show aggregate progress and can't confirm a particular cell.
 
-Let a tick pass after any dig before placing, including right after `dig_until_wear` returns: a use tap is dropped during a staged dig. Select the item, place, wait a bounded few ticks for its count to drop, then reselect the tool.
+Let a tick pass after any dig before placing, including right after `dig_until_wear` returns: a use tap is dropped during a staged dig. Select the item, place, poll up to a few ticks for its count to drop, then reselect the tool.
