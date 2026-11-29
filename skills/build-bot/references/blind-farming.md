@@ -52,7 +52,7 @@ Block drops have a 10-tick pickup delay, and drops from upper logs need to fall 
 1. Select the axe. Walk to the standing cell beside the trunk.
 2. Try cutting the bottom logs from the side with bounded holds. Compare log counts across each hold and settle window.
 3. If the counts show progress, attempt the move into the trunk cell with a positive stuck timeout. On `MovementStuck`, abort or skip the row.
-4. Aim at the upper logs one at a time, with a bounded hold and settle window for each. Cap attempts at the declared log count for the whole column. If the expected pickup doesn't show by the end of a window, repeat that hold at most once (the next block on the ray is the same trunk's next log), then stop and leave the result unconfirmed.
+4. Aim at the upper logs one at a time, with a bounded hold and settle window for each. Cap attempts at the declared log count for the whole column. If the expected pickup doesn't show by the end of a window, repeat that hold at most once, and only below the top declared log, where the next block on the ray is the same trunk's next log; otherwise, or after the repeat, stop and leave the result unconfirmed.
 5. Record the sapling count, select the sapling slot, and call `place_block_against(dirt_cell, BlockFace::Top)`. It queues use and returns without waiting.
 6. Keep the sapling selected through a bounded inventory sync window, then read its count and reselect the axe. If the count hasn't dropped, leave the replant unconfirmed.
 7. Bound every loop, and release held inputs in `ensure`.
