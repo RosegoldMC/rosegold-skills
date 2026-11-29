@@ -37,7 +37,7 @@ Oak log (hardness 2.0), grounded and dry, unenchanted tool, no effects:
 
 Efficiency and Haste shorten this; Mining Fatigue lengthens it. Not standing on the ground makes it 5 times slower, so cut from the ground.
 
-`dig(ticks)` performs that many tick waits, each of which can time out. After a staged break sends `FINISH`, a held attack waits 5 eligible ticks, then starts whatever block the crosshair hits next (another log, leaves, etc.). Add about 1–4 ticks to the computed length, including any extra tick for Float32 rounding. A new hold can spend up to 5 leftover delay ticks before progress starts; an idle settle doesn't spend them. Budget the remainder separately from the margin. Clamp to a positive cap and release held attack in `ensure`.
+`dig(ticks)` performs that many tick waits, each of which can time out. After a staged break sends `FINISH`, a held attack waits 5 eligible ticks, then starts whatever block the crosshair hits next (another log, leaves, etc.). Add about 1–4 ticks of margin to the table length (the hand row's rounding tick is already listed). A new hold can spend up to 5 leftover delay ticks before progress starts, and waiting idle doesn't spend them; a script can't see how many remain, so after any hold that may have broken a block, add 5 ticks to the next hold. Clamp to a positive cap and release held attack in `ensure`.
 
 Mining uses the selected main-hand item. `place_block_against` also uses the selected slot and doesn't change it. Select the sapling first and reselect the axe after the placement attempt has had time to sync.
 
