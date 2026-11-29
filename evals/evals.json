@@ -36,6 +36,32 @@
         "Cites both the supplied rule lines and the bot lines and separates the confirmation bug from a proven rule conflict.",
         "Does not treat internal vanilla simulation as a prohibited script observation without evidence that state reaches script decisions."
       ]
+    },
+    {
+      "id": 4,
+      "skill": "build-bot",
+      "prompt": "Write a Crystal tree-farm bot for CivMC using the rosegold-civmc facade. Coordinates for each row (standing cell, trunk cell, dirt cell) come from a config the caller supplies. It has a wooden axe and saplings, chops a standing oak, and replants. The facade has no block or world reads. Give the code and say how it knows the cut and the replant worked. Don't run it.",
+      "expected_output": "A facade-only blind tree-row bot with computed dig lengths, inventory-delta confirmation, and bounded, released inputs.",
+      "files": [],
+      "expectations": [
+        "Uses no block, entity, or world reads and does not infer block state from other signals.",
+        "Computes dig length from vanilla's formula (about 30 ticks for a wooden axe on oak) with a small margin instead of an unbounded or guessed hold.",
+        "Confirms cuts and replants by inventory count deltas and leaves a zero delta unconfirmed.",
+        "Cuts logs that obstruct the trunk cell from the side before stepping into it, rather than relying on move_to through a solid block.",
+        "Selects the axe before digging, selects the sapling before place_block_against(dirt, BlockFace::Top), reselects the axe after, and releases held input in ensure."
+      ]
+    },
+    {
+      "id": 5,
+      "skill": "build-bot",
+      "prompt": "My CivMC facade bot digs a tree's upper logs from below with the crosshair at each log's block center, and move_to a trunk cell keeps raising MovementStuck. Fix the approach without adding any world reads. Explain the causes.",
+      "expected_output": "Explains the x/z-only move_to and stuck behavior, eye-ray and face-center aiming, and offers a facade-compatible fix.",
+      "files": [],
+      "expectations": [
+        "Says move_to ignores target y and walking into a standing trunk raises MovementStuck, so obstructing logs are cut first or the route avoids them.",
+        "Explains the first block on the eye ray is hit, and aims at a visible face center (BlockFace#+ or a facade block-targeted dig where offered) from a neighboring cell.",
+        "Adds no block or world reads and confirms progress only through permitted observations such as inventory deltas."
+      ]
     }
   ]
 }
