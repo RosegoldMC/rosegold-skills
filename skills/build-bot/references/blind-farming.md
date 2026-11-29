@@ -42,10 +42,10 @@ A staged finish leaves a 5-eligible-tick delay that can carry into the next hold
 
 ## Progress through inventory
 
-An increase in `bot.main_hand.damage` is a cue. It can come from an entity hit or a late update for an earlier hold and never identifies a block. Extra damage is ambiguous too. The block may still stand, Unbreaking may have skipped the wear, or the update may be late. Leave a cut with no wear unconfirmed.
+Bound every dig and placement by time; wear or a count change only ends the wait early. Missing wear or an unchanged count is never a reason to stop: leave it unconfirmed and carry on. Wear can be late, come from another hit, or be skipped by Unbreaking, so it never identifies a block or confirms a break.
 
 Don't lengthen or repeat a hold on missing wear alone. Allow at most one capped retry, only if a later observation (failed arrival, missing count) suggests the block may still stand and the ray is safe with the target gone.
 
 Wait a bounded window for pickups before comparing item counts; drops take time to fall and become collectable. Counts show aggregate progress and can't confirm a particular cell.
 
-Let a tick pass after any dig before placing, including right after `dig_until_wear` returns: a use tap is dropped during a staged dig. Select the item, place, wait a bounded few ticks for its count to drop, then reselect the tool. If the count didn't drop, leave placement unconfirmed.
+Let a tick pass after any dig before placing, including right after `dig_until_wear` returns: a use tap is dropped during a staged dig. Select the item, place, wait a bounded few ticks for its count to drop, then reselect the tool.
