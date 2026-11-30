@@ -50,6 +50,7 @@
         "Moves with bot.move_to_cell one axis at a time between declared cells, and stops, backs off or skips on false.",
         "Checks the ray against the layout rather than assuming a face-center aim is safe: the side aim at foot level can hit the dirt once the log is gone. Uses the helper's release for a staged cut, a hold that cannot outlast the break, or a stance and aim that the layout makes safe.",
         "Cuts the blocks that obstruct the bot's height before entering the trunk cell; aims at the Bottom face of an upper log from the center of its column.",
+        "Does not cut leaves or other blocks off its declared path to reach a log; changes stance instead.",
         "Uses inventory counts after a bounded settle window as aggregate progress or a retry hint, never as confirmation of a cell: a log gain shows pickup, a sapling decrement shows consumption.",
         "Stops digging and lets a tick pass before placing. Selects the sapling before place_block_against(dirt, ::BlockFace::Top), polls each tick, up to a bounded few, for the count to drop, then reselects the axe; uses ::BlockFace, not Rosegold::BlockFace.",
         "Expects a no-codegen type-check of the script, not a run, and releases held inputs in ensure."
