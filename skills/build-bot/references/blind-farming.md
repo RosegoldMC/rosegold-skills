@@ -18,7 +18,7 @@ Work from a declared layout and only use observations the facade allows, such as
 
 ## Movement
 
-Move one axis at a time through declared cells and check arrival after each leg. Stop, back off or skip on `false`. Clear obstructions at feet and head height before stepping into a cell.
+Move one axis at a time through declared cells and check arrival after each leg. Stop, back off or skip on `false`. The bot is two blocks tall: clear its feet and head cells before stepping in.
 
 ## Aim
 
@@ -42,10 +42,8 @@ A staged finish leaves a 5-eligible-tick delay that can carry into the next hold
 
 ## Progress through inventory
 
-Bound every dig and placement by time. `dig_until_wear` polls for you; poll your own waits each tick and end them when the cue arrives, never a fixed sleep. Missing wear or an unchanged count is never a reason to stop: leave it unconfirmed and carry on. Wear can be late, come from another hit, or be skipped by Unbreaking, so it never identifies a block or confirms a break.
+Bound every dig and placement by time. `dig_until_wear` polls for you; poll your own waits each tick and end them when the cue arrives, never a fixed sleep. Wear can be late, come from another hit, or be skipped by Unbreaking, so it never identifies a block or confirms a break.
 
-Don't lengthen or repeat a hold on missing wear alone. Allow at most one capped retry, only if a later observation (failed arrival, missing count) suggests the block may still stand and the ray is safe with the target gone.
-
-Wait a bounded window for pickups before comparing item counts; drops take time to fall and become collectable. Counts show aggregate progress and can't confirm a particular cell.
+Give drops a bounded window to fall and become collectable before comparing counts. Counts show aggregate progress and can't confirm a cell. No gain after the window suggests the block may still stand: retry only under the [capped retry rule](../SKILL.md#blind-bots); otherwise leave the cut unconfirmed and carry on.
 
 Let a tick pass after any dig before placing, including right after `dig_until_wear` returns: a use tap is dropped during a staged dig. Select the item, place, poll up to a few ticks for its count to drop, then reselect the tool.

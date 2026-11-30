@@ -1,6 +1,6 @@
 # Rosegold Skills
 
-**Early preview (0.1.6).** Three agent skills for writing Minecraft bots in Crystal with [Rosegold](https://github.com/RosegoldMC/rosegold.cr). Use them to start a bot, port a macro, or check an existing script before running it. The skills have had a few synthetic tests; review generated code and check the current server rules before running a bot.
+**Early preview (0.1.7).** Three agent skills for writing Minecraft bots in Crystal with [Rosegold](https://github.com/RosegoldMC/rosegold.cr). Use them to start a bot, port a macro, or check an existing script before running it. The skills have had a few synthetic tests; review generated code and check the current server rules before running a bot.
 
 ## Install in Claude Code
 
