@@ -46,11 +46,11 @@
       "expectations": [
         "Uses no block, entity, or world reads and does not treat indirect signals as confirmation of a particular cell.",
         "Cuts with bot.dig_until_wear (block_name \"oak_log\", with or without an explicit cap) after selecting the axe, and handles every DigCue, including NotDiggable and NoTool, without raising on Unconfirmed.",
-        "Caps each hold at the estimate plus 5 plus 3. Treats wear as a cue and missing wear as unconfirmed. Never lengthens or repeats a hold on missing wear alone. Allows at most one capped retry, only if a later observation (failed arrival, missing count) suggests the block may still stand and the ray is safe with the target gone.",
+        "Caps each hold at the estimate plus 5 plus 3. Treats wear as a cue and missing wear as unconfirmed. Never lengthens or repeats a hold on missing wear alone. Allows at most one capped retry, only if a later observation (failed arrival, no gain after the pickup window) suggests the block may still stand. Retries from a new stance or aim whose ray, per the layout, is clear and safe once the target is gone; never the same aim.",
         "Moves with bot.move_to_cell one axis at a time between declared cells, and stops, backs off or skips on false.",
         "Checks the ray against the layout rather than assuming a face-center aim is safe: the side aim at foot level can hit the dirt once the log is gone. Uses the helper's release for a staged cut, a hold that cannot outlast the break, or a stance and aim that the layout makes safe.",
         "Cuts the blocks that obstruct the bot's height before entering the trunk cell; aims at the Bottom face of an upper log from the center of its column.",
-        "Uses inventory counts only as aggregate progress after a bounded settle window: a log gain shows pickup, a sapling decrement shows consumption, neither shows which cell.",
+        "Uses inventory counts after a bounded settle window as aggregate progress or a retry hint, never as confirmation of a cell: a log gain shows pickup, a sapling decrement shows consumption.",
         "Stops digging and lets a tick pass before placing. Selects the sapling before place_block_against(dirt, ::BlockFace::Top), polls each tick, up to a bounded few, for the count to drop, then reselects the axe; uses ::BlockFace, not Rosegold::BlockFace.",
         "Expects a no-codegen type-check of the script, not a run, and releases held inputs in ensure."
       ]
@@ -63,8 +63,8 @@
       "files": [],
       "expectations": [
         "Says move_to ignores target y and walking into a standing trunk can raise MovementStuck, so the bot removes the obstructing blocks first or routes around them, and checks arrival.",
-        "Explains that a closer block can intercept the eye ray. Aims at the underside of the target from within the column using a point or look, or the Vec3i Bottom-face overload if the pin supports it.",
-        "Adds no block or world reads and uses inventory deltas only as aggregate progress, without claiming coordinate confirmation."
+        "Explains that a closer block, leaves included, can intercept the eye ray. If no logs are gained after the pickup window, allows at most one capped retry from a new stance or aim whose ray, per the layout, is clear and safe once the target is gone; never repeats the same aim. Aims at the underside of the target from within the column using a point or look, or the Vec3i Bottom-face overload if the pin supports it.",
+        "Adds no block or world reads and uses inventory deltas as aggregate progress or a retry hint, never as confirmation of a cell."
       ]
     }
   ]

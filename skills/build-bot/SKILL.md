@@ -25,11 +25,11 @@ description: Build or improve a Minecraft bot in Crystal with Rosegold. Use when
 Where the facade has no world reads (CivMC), read [blind-farming](references/blind-farming.md) and follow these:
 
 - Work from a declared layout: the cells you stand in, target and rely on being clear. Never read or repair the world to fix a wrong layout; report it unconfirmed.
-- Check the attack ray against the layout: once the target is gone, the ray can hit whatever is behind or beneath it.
+- Check the attack ray against the layout: any block in front of the target, leaves included, takes the hit, and once the target is gone the ray can hit whatever is behind or beneath it.
 - Size the cap from the current tool's break estimate: 0 means don't dig, 1 means a one-tick hold, otherwise use estimate + 5 (post-break delay) + 3.
 - Bound waits, holds and loops. Move one axis at a time between known-clear cells and check arrival; a move can return without arriving.
 - Wear is a cue. It can come from an entity hit or a late update for an earlier hold, and never identifies a block. No wear proves nothing; leave the cut unconfirmed. Don't mark a block mined from elapsed ticks, a pickup or an acknowledgement alone.
-- Don't lengthen or repeat a hold on missing wear alone. Allow at most one capped retry, only if a later observation (failed arrival, missing count) suggests the block may still stand and the ray is safe with the target gone.
+- Don't lengthen or repeat a hold on missing wear alone. Allow at most one capped retry, only if a later observation (failed arrival, no gain after the pickup window) suggests the block may still stand. Retry from a new stance or aim whose ray, per the layout, is clear and safe once the target is gone; never the same aim.
 
 ## Verify and hand back
 

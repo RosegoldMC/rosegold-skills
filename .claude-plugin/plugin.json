@@ -1,6 +1,6 @@
 {
   "name": "rosegold-skills",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Early preview: build Rosegold bots, port JsMacros scripts, and check bot code against server rules.",
   "author": { "name": "Rosegold contributors" },
   "repository": "https://github.com/RosegoldMC/rosegold-skills",
