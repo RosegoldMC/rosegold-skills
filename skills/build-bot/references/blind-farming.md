@@ -5,7 +5,7 @@ Work from a declared layout and only use observations the facade allows, such as
 ## Signatures (verify at the pin)
 
 - `bot.move_to(x, z, stuck_timeout_ticks)` steers x and z only and can return without arriving. It raises `Rosegold::Physics::MovementStuck` if stuck; `move_to_cell` converts that to `false`. `bot.x`, `bot.z`, `bot.wait_tick`.
-- `bot.dig(ticks, Vec3i, ::BlockFace)`, `bot.start_digging(Vec3i, ::BlockFace)`, `bot.stop_digging`. Faces are `::BlockFace::{Top, Bottom, North, South, East, West}`; `Rosegold::BlockFace` doesn't exist.
+- `bot.dig(ticks, Vec3i, ::BlockFace)`, `bot.start_digging(Vec3i, ::BlockFace)`, `bot.stop_digging`. Faces are `::BlockFace::{Top, Bottom, North, South, East, West}`, not `Rosegold::BlockFace`.
 - `bot.main_hand` is a detached copy: `.empty?`, `.damage`, `.item_id_int`. `bot.inventory.pick!(id)`, `bot.inventory.count(id)`.
 - `bot.place_block_against(Vec3i, ::BlockFace::Top)` waits for the aim and queues a use on the selected slot without waiting for placement confirmation.
 - `bot.estimated_break_ticks("oak_log", buffer_ticks: 0)` takes a bare block id and raises `ArgumentError` for an unknown one. It assumes grounded and dry unless declared otherwise, and excludes server attribute modifiers and the post-break delay.
@@ -22,7 +22,7 @@ Move one axis at a time through declared cells and check arrival after each leg.
 
 ## Aim
 
-Check the eye ray against the layout both before and after the break. From an adjacent cell, aiming at the center of a side face at foot level sends the ray into the block beneath the target once it's gone. Use the helper's early release for a staged break, or a hold that can't outlast the break. If the release tick could still hit something you need, pick a stance and aim that the layout makes safe. For a block directly above, aim at its Bottom face from the center of the column to keep the ray in that column.
+Check the eye ray against the layout before and after the break. From an adjacent cell, aiming at the center of a side face at foot level sends the ray into the block beneath the target once it's gone. Use the helper's early release, or a hold that can't outlast the break. If the release tick could still hit something you need, pick a stance and aim that the layout makes safe. A block above you is usually easiest from below: step into its cleared column and aim at Bottom faces from the center, keeping the ray in the column.
 
 ## Dig length
 
